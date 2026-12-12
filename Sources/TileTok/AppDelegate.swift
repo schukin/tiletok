@@ -19,10 +19,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         registerHotKeys()
         setUpStatusItem()
         DebugCommands.install(tiler: tiler)
+        enableLaunchAtLoginOnFirstRun()
 
         if !Permissions.isTrusted {
             Permissions.requestAccess()
         }
+    }
+
+    /// Turns Launch at Login on the first time TileTok runs. After that the
+    /// menu toggle is the only thing that changes it, so turning it off sticks.
+    private func enableLaunchAtLoginOnFirstRun() {
+        let key = "DidSetUpLaunchAtLogin"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        do {
+            if SMAppService.mainApp.status != .enabled {
+                try SMAppService.mainApp.register()
+            }
+            UserDefaults.standard.set(true, forKey: key)
+            log.info("launch at login enabled")
+        } catch {
+            log.error("couldn't enable launch at login: \(error.localizedDescription, privacy: .public)")
+        }
+        refreshMenu()
     }
 
     private func registerHotKeys() {

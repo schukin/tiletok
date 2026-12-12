@@ -32,7 +32,8 @@ survives rebuilds. Override with `DEVELOPMENT_TEAM=...` or
 `CODESIGN_IDENTITY=...` (`-` for ad hoc).
 
 The menu bar icon lists every shortcut, shows whether Accessibility access is
-granted, and has a Launch at Login toggle (works best from `/Applications`).
+granted, and has a Launch at Login toggle. Launch at Login turns itself on the
+first time TileTok runs; switching it off in the menu sticks.
 
 ## Troubleshooting
 
