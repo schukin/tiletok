@@ -26,8 +26,10 @@ make test      # unit tests for the tiling logic
 
 On first launch macOS asks for **Accessibility** access (System Settings ›
 Privacy & Security › Accessibility). TileTok needs it to move other apps'
-windows. The build script signs with your first "Apple Development" identity
-(override with `CODESIGN_IDENTITY=...`) so the permission survives rebuilds.
+windows. The build script signs with the configured team's
+Apple Development certificate, so the permission
+survives rebuilds. Override with `DEVELOPMENT_TEAM=...` or
+`CODESIGN_IDENTITY=...` (`-` for ad hoc).
 
 The menu bar icon lists every shortcut, shows whether Accessibility access is
 granted, and has a Launch at Login toggle (works best from `/Applications`).
