@@ -43,13 +43,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshMenu()
     }
 
+    /// Catches the shortcuts two ways. The keyboard event tap sees keys before
+    /// other apps' taps can swallow them, and swallows the ones it handles, so
+    /// they never also reach the Carbon hotkeys. The Carbon hotkeys cover the
+    /// cases a tap can't: before Accessibility access is granted, and while an
+    /// app has Secure Keyboard Entry on (macOS hides keys from taps then).
     private func registerHotKeys() {
+        var handlers: [Int64: () -> Void] = [:]
+        for shortcut in Shortcut.all {
+            let action = shortcut.action
+            handlers[Int64(shortcut.keyCode)] = { [weak self] in
+                log.notice("shortcut \(shortcut.keyEquivalent, privacy: .public) via event tap")
+                self?.tiler.perform(action)
+            }
+        }
+        _ = KeyboardTap.shared.start(handlers: handlers)
+
         for shortcut in Shortcut.all {
             let action = shortcut.action
             let ok = HotKeyCenter.shared.register(
                 keyCode: UInt32(shortcut.keyCode),
                 modifiers: Shortcut.carbonModifiers
             ) { [weak self] in
+                log.notice("shortcut \(shortcut.keyEquivalent, privacy: .public) via Carbon hotkey")
                 self?.tiler.perform(action)
             }
             if !ok { failedShortcuts.append(shortcut.title) }
