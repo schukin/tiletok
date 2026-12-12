@@ -22,7 +22,7 @@ final class WindowTiler {
     /// Tiles the focused window of the frontmost app, or of `pid` if given
     /// (used by debug commands).
     func perform(_ action: TileAction, pid: pid_t? = nil) {
-        log.info("perform \(String(describing: action), privacy: .public)")
+        log.notice("perform \(String(describing: action), privacy: .public)")
         guard Permissions.isTrusted else {
             log.error("not trusted for Accessibility")
             Permissions.requestAccess()
@@ -57,7 +57,7 @@ final class WindowTiler {
         window.setFrame(placement.frame)
 
         let applied = window.frame ?? placement.frame
-        log.info("from \(String(describing: frame), privacy: .public) target \(String(describing: placement.frame), privacy: .public) applied \(String(describing: applied), privacy: .public)")
+        log.notice("from \(String(describing: frame), privacy: .public) target \(String(describing: placement.frame), privacy: .public) applied \(String(describing: applied), privacy: .public)")
         history.removeAll { CFEqual($0.window, window.element) }
         history.append(Record(window: window.element, frame: applied, placement: placement))
         if history.count > historyLimit { history.removeFirst(history.count - historyLimit) }

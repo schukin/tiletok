@@ -26,6 +26,7 @@ final class HotKeyCenter {
         var ref: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: Self.signature, id: id)
         let status = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref)
+        log.notice("register hotkey keyCode=\(keyCode) modifiers=\(modifiers) id=\(id) status=\(status)")
         guard status == noErr, let ref else { return false }
 
         hotKeyRefs.append(ref)
@@ -43,7 +44,7 @@ final class HotKeyCenter {
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
         )
-        InstallEventHandler(
+        let installStatus = InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, _ in
                 var hotKeyID = EventHotKeyID()
@@ -60,6 +61,7 @@ final class HotKeyCenter {
                     return OSStatus(eventNotHandledErr)
                 }
                 let id = hotKeyID.id
+                log.notice("hotkey event id=\(id)")
                 // Carbon delivers application-target events on the main thread.
                 MainActor.assumeIsolated {
                     HotKeyCenter.shared.fire(id)
@@ -71,5 +73,6 @@ final class HotKeyCenter {
             nil,
             &eventHandler
         )
+        log.info("install hotkey handler status=\(installStatus)")
     }
 }
