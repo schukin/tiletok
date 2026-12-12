@@ -1,18 +1,28 @@
 #!/bin/bash
 # Builds build/TileTok.app from the Swift package.
 #
-# Signs with the "Apple Development" certificate for DEVELOPMENT_TEAM (from the
-# environment), or with CODESIGN_IDENTITY if set
-# (use "-" for ad hoc). A stable signing identity keeps the Accessibility
-# permission valid across rebuilds; with ad hoc signing you have to re-grant it
-# after every build.
+# Signs with the "Apple Development" certificate for DEVELOPMENT_TEAM, or with
+# CODESIGN_IDENTITY if set ("-" for ad hoc). Either can come from the
+# environment or from signing.local.env (git-ignored) at the repo root. With
+# neither set, the app is signed ad hoc. A stable signing identity keeps the
+# Accessibility permission valid across rebuilds; with ad hoc signing you have
+# to re-grant it after every build.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 CONFIG="${CONFIG:-release}"
 APP="build/TileTok.app"
-DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-YOUR_TEAM_ID}"
+
+# Environment variables take precedence over signing.local.env.
+ENV_TEAM="${DEVELOPMENT_TEAM:-}"
+ENV_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -f signing.local.env ]]; then
+    # shellcheck disable=SC1091
+    source signing.local.env
+fi
+DEVELOPMENT_TEAM="${ENV_TEAM:-${DEVELOPMENT_TEAM:-}}"
+CODESIGN_IDENTITY="${ENV_IDENTITY:-${CODESIGN_IDENTITY:-}}"
 
 swift build -c "$CONFIG"
 BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
@@ -25,6 +35,12 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 sign() {
     codesign --force --options runtime --timestamp=none --sign "$1" "$APP"
 }
+
+if [[ -z "${CODESIGN_IDENTITY:-}" && -z "${DEVELOPMENT_TEAM:-}" ]]; then
+    echo "note: no DEVELOPMENT_TEAM or CODESIGN_IDENTITY set; signing ad hoc." >&2
+    echo "      Set one in signing.local.env to keep Accessibility access across rebuilds." >&2
+    CODESIGN_IDENTITY="-"
+fi
 
 if [[ -n "${CODESIGN_IDENTITY:-}" ]]; then
     sign "$CODESIGN_IDENTITY"
