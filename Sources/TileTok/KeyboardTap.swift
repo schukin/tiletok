@@ -3,6 +3,8 @@ import Foundation
 
 /// Catches TileTok's shortcuts with a keyboard event tap at the HID level,
 /// inserted ahead of other apps' taps, and swallows the matching key events.
+/// It sees the keys the user types only with Input Monitoring access, which
+/// a tap checks when it is created, so `restart` it once access is granted.
 ///
 /// Carbon hotkeys are matched after every app's event tap has seen the key, so
 /// another app's tap that consumes the combination stops them from firing.
@@ -20,6 +22,7 @@ final class KeyboardTap {
     private var handlers: [Int64: () -> Void] = [:]
     private var swallowedKeyUps: Set<Int64> = []
     private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
 
     private init() {}
 
@@ -50,8 +53,23 @@ final class KeyboardTap {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         self.tap = tap
-        log.notice("keyboard event tap started")
+        self.source = source
+        log.notice("keyboard event tap started (input monitoring=\(Permissions.canListenToKeyboard))")
         return true
+    }
+
+    /// Replaces the tap with a new one, so it picks up permissions granted
+    /// since it was created.
+    func restart() -> Bool {
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let tap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
+        }
+        tap = nil
+        source = nil
+        swallowedKeyUps.removeAll()
+        return start(handlers: handlers)
     }
 
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {

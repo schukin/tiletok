@@ -26,7 +26,11 @@ make test      # unit tests for the tiling logic
 
 On first launch macOS asks for **Accessibility** access (System Settings ›
 Privacy & Security › Accessibility). TileTok needs it to move other apps'
-windows. To keep that permission across rebuilds, sign with a stable identity:
+windows. It also asks for **Input Monitoring** (Privacy & Security › Input
+Monitoring), which its keyboard hook needs to see the shortcuts you type;
+without it the shortcuts do nothing. Once you grant it, TileTok picks it up
+within a couple of seconds, with no relaunch. To keep these permissions across
+rebuilds, sign with a stable identity:
 create a git-ignored `signing.local.env` at the repo root with either
 
 ```bash
@@ -35,10 +39,10 @@ CODESIGN_IDENTITY="Apple Development: ..."   # or a specific identity
 ```
 
 Both can also be passed as environment variables. Without either, the build is
-signed ad hoc and you'll need to re-grant Accessibility after each rebuild.
+signed ad hoc and you'll need to re-grant both permissions after each rebuild.
 
 The menu bar icon lists every shortcut, shows whether Accessibility access is
-granted, and has a Launch at Login toggle. Launch at Login turns itself on the
+granted (and offers to grant Input Monitoring if it's missing), and has a Launch at Login toggle. Launch at Login turns itself on the
 first time TileTok runs; switching it off in the menu sticks.
 
 ## Troubleshooting

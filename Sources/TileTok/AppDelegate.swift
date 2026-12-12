@@ -7,8 +7,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let tiler = WindowTiler()
     private var statusItem: NSStatusItem!
     private var failedShortcuts: [String] = []
+    private var keyboardAccessTimer: Timer?
 
     private let accessibilityItem = NSMenuItem()
+    private let keyboardItem = NSMenuItem(
+        title: "Grant Input Monitoring Access…",
+        action: #selector(grantKeyboardAccess),
+        keyEquivalent: ""
+    )
     private let launchAtLoginItem = NSMenuItem(
         title: "Launch at Login",
         action: #selector(toggleLaunchAtLogin),
@@ -23,6 +29,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if !Permissions.isTrusted {
             Permissions.requestAccess()
+        }
+        watchKeyboardAccess()
+    }
+
+    /// Asks for Input Monitoring if TileTok doesn't have it, then waits for
+    /// it and rebuilds the keyboard event tap the moment it is granted, since
+    /// a tap made before then never sees the keys the user types.
+    private func watchKeyboardAccess() {
+        guard !Permissions.canListenToKeyboard else { return }
+        log.notice("no input monitoring access; asking for it")
+        Permissions.requestKeyboardAccess()
+        keyboardAccessTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+            MainActor.assumeIsolated { [weak self] in
+                guard let self, Permissions.canListenToKeyboard else { return }
+                self.keyboardAccessTimer?.invalidate()
+                self.keyboardAccessTimer = nil
+                log.notice("input monitoring access granted; restarting keyboard event tap")
+                _ = KeyboardTap.shared.restart()
+                self.refreshMenu()
+            }
         }
     }
 
@@ -90,6 +116,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         accessibilityItem.target = self
         menu.addItem(accessibilityItem)
+        keyboardItem.target = self
+        menu.addItem(keyboardItem)
         menu.addItem(.separator())
 
         for (index, shortcut) in Shortcut.all.enumerated() {
@@ -140,11 +168,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             accessibilityItem.action = #selector(grantAccessibility)
             accessibilityItem.isEnabled = true
         }
+        keyboardItem.isHidden = Permissions.canListenToKeyboard
         launchAtLoginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
     @objc private func menuTile(_ sender: NSMenuItem) {
         tiler.perform(Shortcut.all[sender.tag].action)
+    }
+
+    @objc private func grantKeyboardAccess() {
+        Permissions.requestKeyboardAccess()
+        Permissions.openKeyboardSettings()
     }
 
     @objc private func grantAccessibility() {
