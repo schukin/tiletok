@@ -15,10 +15,6 @@ import Foundation
 final class KeyboardTap {
     static let shared = KeyboardTap()
 
-    /// Exactly these modifiers must be held (Command must not be).
-    private static let required: CGEventFlags = [.maskControl, .maskAlternate, .maskShift]
-    private static let considered: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
-
     private var handlers: [Int64: () -> Void] = [:]
     private var swallowedKeyUps: Set<Int64> = []
     private var tap: CFMachPort?
@@ -82,21 +78,13 @@ final class KeyboardTap {
             return Unmanaged.passUnretained(event)
 
         case .keyDown:
-            let flags = event.flags
-            guard flags.contains(Self.required) else {
-                return Unmanaged.passUnretained(event)
-            }
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-            // Logged with Command too, to spot keyboards or remappers (a
-            // "hyper" key) that add it.
-            log.notice("⌃⌥⇧ key down keyCode=\(keyCode) flags=0x\(String(flags.rawValue, radix: 16), privacy: .public) repeat=\(isRepeat)")
-            guard flags.intersection(Self.considered) == Self.required,
+            guard ShortcutModifiers.matches(event.flags),
                   let handler = handlers[keyCode] else {
                 return Unmanaged.passUnretained(event)
             }
             swallowedKeyUps.insert(keyCode)
-            if !isRepeat {
+            if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
                 // Run outside the tap callback so slow Accessibility calls
                 // can't make macOS time the tap out.
                 DispatchQueue.main.async { handler() }

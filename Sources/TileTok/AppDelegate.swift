@@ -87,14 +87,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         for shortcut in Shortcut.all {
             let action = shortcut.action
-            let ok = HotKeyCenter.shared.register(
-                keyCode: UInt32(shortcut.keyCode),
-                modifiers: Shortcut.carbonModifiers
-            ) { [weak self] in
-                log.notice("shortcut \(shortcut.keyEquivalent, privacy: .public) via Carbon hotkey")
-                self?.tiler.perform(action)
+            for modifiers in ShortcutModifiers.all {
+                let ok = HotKeyCenter.shared.register(
+                    keyCode: UInt32(shortcut.keyCode),
+                    modifiers: modifiers.carbon
+                ) { [weak self] in
+                    log.notice("shortcut \(shortcut.keyEquivalent, privacy: .public) via Carbon hotkey")
+                    self?.tiler.perform(action)
+                }
+                if !ok { failedShortcuts.append("\(modifiers.label) \(shortcut.title)") }
             }
-            if !ok { failedShortcuts.append(shortcut.title) }
         }
     }
 
@@ -127,7 +129,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 action: #selector(menuTile(_:)),
                 keyEquivalent: shortcut.keyEquivalent
             )
-            item.keyEquivalentModifierMask = Shortcut.menuModifiers
+            item.keyEquivalentModifierMask = ShortcutModifiers.primary.menu
+            item.toolTip = "Also works with Control + Option + Shift."
             item.target = self
             item.tag = index
             menu.addItem(item)

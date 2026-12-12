@@ -2,16 +2,40 @@ import AppKit
 import Carbon.HIToolbox
 import TileTokCore
 
+/// The menu advertises the primary chord. Both global listeners also accept
+/// the original Shift chord for people who already use it.
+struct ShortcutModifiers {
+    let menu: NSEvent.ModifierFlags
+    let carbon: UInt32
+    let label: String
+
+    static let primary = ShortcutModifiers(
+        menu: [.control, .option, .command],
+        carbon: UInt32(controlKey | optionKey | cmdKey),
+        label: "⌃⌥⌘"
+    )
+    static let original = ShortcutModifiers(
+        menu: [.control, .option, .shift],
+        carbon: UInt32(controlKey | optionKey | shiftKey),
+        label: "⌃⌥⇧"
+    )
+    static let all = [primary, original]
+
+    static func matches(_ flags: CGEventFlags) -> Bool {
+        // Arrow keys can include Fn and numeric-pad flags. Ignore those,
+        // Caps Lock and device-specific bits, but require an exact chord.
+        let modifiers = NSEvent.ModifierFlags(rawValue: UInt(flags.rawValue))
+            .intersection([.control, .option, .command, .shift])
+        return all.contains { $0.menu == modifiers }
+    }
+}
+
 struct Shortcut {
     let title: String
     let keyCode: Int
     /// Key equivalent shown next to the menu item.
     let keyEquivalent: String
     let action: TileAction
-
-    /// Control + Option + Shift for every shortcut.
-    static let carbonModifiers = UInt32(controlKey | optionKey | shiftKey)
-    static let menuModifiers: NSEvent.ModifierFlags = [.control, .option, .shift]
 
     static let all: [Shortcut] = [
         Shortcut(title: "Left  (½ → ⅔ → ⅓ → next display)", keyCode: kVK_LeftArrow,

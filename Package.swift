@@ -17,5 +17,9 @@ let package = Package(
             name: "TileTokCoreTests",
             dependencies: ["TileTokCore"]
         ),
+        .testTarget(
+            name: "TileTokTests",
+            dependencies: ["TileTok"]
+        ),
     ]
 )
