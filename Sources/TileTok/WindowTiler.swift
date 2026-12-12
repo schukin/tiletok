@@ -1,5 +1,8 @@
 import AppKit
+import OSLog
 import TileTokCore
+
+let log = Logger(subsystem: "com.schukin.tiletok", category: "tiler")
 
 /// Applies tiling shortcuts to the focused window.
 @MainActor
@@ -16,15 +19,29 @@ final class WindowTiler {
     private var history: [Record] = []
     private let historyLimit = 32
 
-    func perform(_ action: TileAction) {
+    /// Tiles the focused window of the frontmost app, or of `pid` if given
+    /// (used by debug commands).
+    func perform(_ action: TileAction, pid: pid_t? = nil) {
+        log.info("perform \(String(describing: action), privacy: .public)")
         guard Permissions.isTrusted else {
+            log.error("not trusted for Accessibility")
             Permissions.requestAccess()
             return
         }
-        guard let window = AccessibilityWindow.focused(),
-              let frame = window.frame,
-              !window.isFullScreen
-        else {
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        log.info("frontmost app: \(frontmost?.bundleIdentifier ?? "none", privacy: .public)")
+        guard let window = AccessibilityWindow.focused(pid: pid) else {
+            log.error("no focused window")
+            NSSound.beep()
+            return
+        }
+        guard let frame = window.frame else {
+            log.error("couldn't read window frame: \(window.diagnostics(), privacy: .public)")
+            NSSound.beep()
+            return
+        }
+        guard !window.isFullScreen else {
+            log.error("window is full screen")
             NSSound.beep()
             return
         }
@@ -40,6 +57,7 @@ final class WindowTiler {
         window.setFrame(placement.frame)
 
         let applied = window.frame ?? placement.frame
+        log.info("from \(String(describing: frame), privacy: .public) target \(String(describing: placement.frame), privacy: .public) applied \(String(describing: applied), privacy: .public)")
         history.removeAll { CFEqual($0.window, window.element) }
         history.append(Record(window: window.element, frame: applied, placement: placement))
         if history.count > historyLimit { history.removeFirst(history.count - historyLimit) }

@@ -33,3 +33,23 @@ survives rebuilds. Override with `DEVELOPMENT_TEAM=...` or
 
 The menu bar icon lists every shortcut, shows whether Accessibility access is
 granted, and has a Launch at Login toggle (works best from `/Applications`).
+
+## Troubleshooting
+
+If nothing moves, check the log:
+
+```bash
+log stream --level debug --predicate 'subsystem == "com.schukin.tiletok"'
+```
+
+"Accessibility returned the app element in place of its windows" means macOS
+itself has stopped exposing windows to every Accessibility client, including
+other window managers. On macOS 27 this happens after WindowServer
+restarts without a full reboot; restarting the Mac fixes it.
+
+To trigger tiling without the hotkeys (handy for testing):
+
+```bash
+defaults write com.schukin.tiletok EnableDebugCommands -bool YES   # then relaunch
+swift scripts/tile.swift left com.apple.finder
+```

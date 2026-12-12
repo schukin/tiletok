@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerHotKeys()
         setUpStatusItem()
+        DebugCommands.install(tiler: tiler)
 
         if !Permissions.isTrusted {
             Permissions.requestAccess()

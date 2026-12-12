@@ -7,14 +7,48 @@ struct AccessibilityWindow {
     let app: AXUIElement
 
     /// The focused window of the frontmost application.
-    static func focused() -> AccessibilityWindow? {
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
+    ///
+    /// Every candidate is checked to be a real window with a readable frame:
+    /// on macOS 27, AXFocusedWindow can return the application element itself
+    /// (role AXApplication) or a zero-size element instead of a window.
+    static func focused(pid targetPID: pid_t? = nil) -> AccessibilityWindow? {
+        guard let pid = targetPID ?? NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1.0)
+
+        var candidates: [(source: String, element: AXUIElement)] = []
         for attribute in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
             if let window = app.element(for: attribute) {
-                return AccessibilityWindow(element: window, app: app)
+                candidates.append((attribute, window))
             }
+        }
+        let systemWide = AXUIElementCreateSystemWide()
+        if let focusedElement = systemWide.element(for: kAXFocusedUIElementAttribute),
+           let window = focusedElement.element(for: kAXWindowAttribute) {
+            candidates.append(("system-wide focused element's window", window))
+        }
+        for (index, window) in (app.elements(for: kAXWindowsAttribute) ?? []).enumerated() {
+            candidates.append(("AXWindows[\(index)]", window))
+        }
+
+        for candidate in candidates {
+            let window = AccessibilityWindow(element: candidate.element, app: app)
+            let role = candidate.element.string(kAXRoleAttribute) ?? "nil"
+            let subrole = candidate.element.string(kAXSubroleAttribute) ?? "nil"
+            let frame = window.frame
+            log.debug("candidate \(candidate.source, privacy: .public): role=\(role, privacy: .public) subrole=\(subrole, privacy: .public) frame=\(String(describing: frame), privacy: .public)")
+            guard role == kAXWindowRole, let frame, frame.width > 0, frame.height > 0 else { continue }
+            if subrole == kAXStandardWindowSubrole || subrole == "nil" {
+                return window
+            }
+        }
+        if candidates.contains(where: { $0.element.string(kAXRoleAttribute) == kAXApplicationRole }) {
+            // Seen on macOS 27 after WindowServer restarts without a reboot:
+            // Accessibility hands back the app element for every window, for
+            // every app, until the Mac is restarted.
+            log.error("Accessibility returned the app element in place of its windows; restart the Mac to fix")
+        } else {
+            log.error("no usable window among \(candidates.count) candidates")
         }
         return nil
     }
@@ -24,6 +58,33 @@ struct AccessibilityWindow {
               let size = element.axValue(kAXSizeAttribute, as: CGSize.self, type: .cgSize)
         else { return nil }
         return CGRect(origin: position, size: size)
+    }
+
+    /// Describes what the Accessibility API returns for this window, for
+    /// diagnosing apps or OS versions where reading the frame fails.
+    func diagnostics() -> String {
+        var lines: [String] = []
+        for attribute in [kAXPositionAttribute, kAXSizeAttribute, "AXFrame", kAXRoleAttribute, kAXTitleAttribute] {
+            var value: CFTypeRef?
+            let error = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+            var detail = "error=\(error.rawValue)"
+            if let value {
+                let typeID = CFGetTypeID(value)
+                detail += " type=\(CFCopyTypeIDDescription(typeID) as String? ?? "?")"
+                if typeID == AXValueGetTypeID() {
+                    detail += " axType=\(AXValueGetType(value as! AXValue).rawValue)"
+                }
+                detail += " value=\(String(describing: value))"
+            }
+            var settable: DarwinBoolean = false
+            let settableError = AXUIElementIsAttributeSettable(element, attribute as CFString, &settable)
+            detail += " settable=\(settable.boolValue)(\(settableError.rawValue))"
+            lines.append("\(attribute): \(detail)")
+        }
+        var names: CFArray?
+        let namesError = AXUIElementCopyAttributeNames(element, &names)
+        lines.append("attributeNames error=\(namesError.rawValue) names=\((names as? [String])?.joined(separator: ",") ?? "nil")")
+        return lines.joined(separator: " | ")
     }
 
     var isFullScreen: Bool {
@@ -77,6 +138,17 @@ extension AXUIElement {
     fileprivate func element(for attribute: String) -> AXUIElement? {
         guard let value = copy(attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return (value as! AXUIElement)
+    }
+
+    fileprivate func elements(for attribute: String) -> [AXUIElement]? {
+        guard let value = copy(attribute), CFGetTypeID(value) == CFArrayGetTypeID() else { return nil }
+        return (value as! [AnyObject]).compactMap { item in
+            CFGetTypeID(item) == AXUIElementGetTypeID() ? (item as! AXUIElement) : nil
+        }
+    }
+
+    fileprivate func string(_ attribute: String) -> String? {
+        copy(attribute) as? String
     }
 
     fileprivate func bool(_ attribute: String) -> Bool? {
