@@ -1,0 +1,134 @@
+import AppKit
+import ServiceManagement
+import TileTokCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let tiler = WindowTiler()
+    private var statusItem: NSStatusItem!
+    private var failedShortcuts: [String] = []
+
+    private let accessibilityItem = NSMenuItem()
+    private let launchAtLoginItem = NSMenuItem(
+        title: "Launch at Login",
+        action: #selector(toggleLaunchAtLogin),
+        keyEquivalent: ""
+    )
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        registerHotKeys()
+        setUpStatusItem()
+
+        if !Permissions.isTrusted {
+            Permissions.requestAccess()
+        }
+    }
+
+    private func registerHotKeys() {
+        for shortcut in Shortcut.all {
+            let action = shortcut.action
+            let ok = HotKeyCenter.shared.register(
+                keyCode: UInt32(shortcut.keyCode),
+                modifiers: Shortcut.carbonModifiers
+            ) { [weak self] in
+                self?.tiler.perform(action)
+            }
+            if !ok { failedShortcuts.append(shortcut.title) }
+        }
+    }
+
+    private func setUpStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem.button {
+            let image = NSImage(systemSymbolName: "rectangle.split.2x2", accessibilityDescription: "TileTok")
+            image?.isTemplate = true
+            button.image = image
+        }
+
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.autoenablesItems = false
+
+        let header = NSMenuItem(title: "TileTok", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+
+        accessibilityItem.target = self
+        menu.addItem(accessibilityItem)
+        menu.addItem(.separator())
+
+        for (index, shortcut) in Shortcut.all.enumerated() {
+            if index == 4 { menu.addItem(.separator()) }
+            let item = NSMenuItem(
+                title: shortcut.title,
+                action: #selector(menuTile(_:)),
+                keyEquivalent: shortcut.keyEquivalent
+            )
+            item.keyEquivalentModifierMask = Shortcut.menuModifiers
+            item.target = self
+            item.tag = index
+            menu.addItem(item)
+        }
+
+        if !failedShortcuts.isEmpty {
+            menu.addItem(.separator())
+            let warning = NSMenuItem(
+                title: "Some shortcuts are in use by another app",
+                action: nil,
+                keyEquivalent: ""
+            )
+            warning.isEnabled = false
+            warning.toolTip = failedShortcuts.joined(separator: "\n")
+            menu.addItem(warning)
+        }
+
+        menu.addItem(.separator())
+        launchAtLoginItem.target = self
+        menu.addItem(launchAtLoginItem)
+        menu.addItem(NSMenuItem(title: "Quit TileTok", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+
+        statusItem.menu = menu
+        refreshMenu()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshMenu()
+    }
+
+    private func refreshMenu() {
+        if Permissions.isTrusted {
+            accessibilityItem.title = "Accessibility access granted"
+            accessibilityItem.action = nil
+            accessibilityItem.isEnabled = false
+        } else {
+            accessibilityItem.title = "Grant Accessibility Access…"
+            accessibilityItem.action = #selector(grantAccessibility)
+            accessibilityItem.isEnabled = true
+        }
+        launchAtLoginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func menuTile(_ sender: NSMenuItem) {
+        tiler.perform(Shortcut.all[sender.tag].action)
+    }
+
+    @objc private func grantAccessibility() {
+        Permissions.requestAccess()
+        Permissions.openAccessibilitySettings()
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.messageText = "Couldn't change Launch at Login"
+            alert.runModal()
+        }
+        refreshMenu()
+    }
+}

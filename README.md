@@ -1,0 +1,33 @@
+# TileTok
+
+A menu-bar-only macOS window tiler driven entirely by keyboard shortcuts. All shortcuts use **Control + Option + Shift**.
+
+| Shortcut | Action |
+| --- | --- |
+| ⌃⌥⇧ ← | Left ½ → ⅔ → ⅓ → left ½ of the next display → … |
+| ⌃⌥⇧ → | Right ½ → ⅔ → ⅓ → next display → … |
+| ⌃⌥⇧ ↑ | Top ½ → ⅔ → ⅓ → next display → … |
+| ⌃⌥⇧ ↓ | Bottom ½ → ⅔ → ⅓ → next display → … |
+| ⌃⌥⇧ [ | Top-left quarter; press again to move to the next display |
+| ⌃⌥⇧ ] | Top-right quarter; again → next display |
+| ⌃⌥⇧ ; | Bottom-left quarter; again → next display |
+| ⌃⌥⇧ ' | Bottom-right quarter; again → next display |
+
+Sizes are relative to the display's usable area (excluding the menu bar and
+Dock). With one display, the cycle wraps back to ½ on the same display.
+
+## Build and run
+
+```bash
+make run       # build build/TileTok.app and launch it
+make install   # copy to /Applications and launch
+make test      # unit tests for the tiling logic
+```
+
+On first launch macOS asks for **Accessibility** access (System Settings ›
+Privacy & Security › Accessibility). TileTok needs it to move other apps'
+windows. The build script signs with your first "Apple Development" identity
+(override with `CODESIGN_IDENTITY=...`) so the permission survives rebuilds.
+
+The menu bar icon lists every shortcut, shows whether Accessibility access is
+granted, and has a Launch at Login toggle (works best from `/Applications`).
