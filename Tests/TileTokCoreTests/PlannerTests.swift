@@ -54,6 +54,21 @@ private func press(_ action: TileAction, from window: CGRect, previous: Placemen
     #expect(press(.corner(.bottomRight), from: window).frame == CGRect(x: 756, y: 503, width: 756, height: 479))
 }
 
+@Test func fillTakesWholeDisplayThenMovesToNextDisplay() {
+    let window = CGRect(x: 300, y: 300, width: 400, height: 400)
+    let first = press(.fill, from: window)
+    #expect(first.frame == laptop)
+
+    let second = press(.fill, from: first.frame)
+    #expect(second.frame == external)
+
+    let third = press(.fill, from: second.frame)
+    #expect(third.frame == laptop)
+
+    let filledExternal = press(.fill, from: CGRect(x: 1600, y: 100, width: 500, height: 500))
+    #expect(filledExternal.frame == external)
+}
+
 @Test func switchingShortcutStartsAtHalfOnCurrentDisplay() {
     let leftHalfOnExternal = CGRect(x: 1512, y: 25, width: 1280, height: 1415)
     let placement = press(.edge(.right), from: leftHalfOnExternal)

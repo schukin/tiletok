@@ -54,6 +54,8 @@ struct Shortcut {
                  keyEquivalent: ";", action: .corner(.bottomLeft)),
         Shortcut(title: "Bottom Right Quarter", keyCode: kVK_ANSI_Quote,
                  keyEquivalent: "'", action: .corner(.bottomRight)),
+        Shortcut(title: "Full Screen  (again → next display)", keyCode: kVK_ANSI_F,
+                 keyEquivalent: "f", action: .fill),
     ]
 
     private static func functionKey(_ key: Int) -> String {

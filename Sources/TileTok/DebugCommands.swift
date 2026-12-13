@@ -8,7 +8,8 @@ import TileTokCore
 ///
 /// Then post a distributed notification named `com.schukin.tiletok.tile`
 /// whose object is "<action>" or "<action> <bundle id>", where action is one
-/// of left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight.
+/// of left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight,
+/// fill.
 /// Without a bundle id it acts on the frontmost app.
 @MainActor
 enum DebugCommands {
@@ -19,6 +20,7 @@ enum DebugCommands {
         "top": .edge(.top), "bottom": .edge(.bottom),
         "topLeft": .corner(.topLeft), "topRight": .corner(.topRight),
         "bottomLeft": .corner(.bottomLeft), "bottomRight": .corner(.bottomRight),
+        "fill": .fill,
     ]
 
     static func install(tiler: WindowTiler) {

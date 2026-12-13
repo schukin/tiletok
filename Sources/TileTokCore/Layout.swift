@@ -14,13 +14,15 @@ public enum Corner: Sendable, CaseIterable {
 public enum TileAction: Hashable, Sendable {
     case edge(Edge)
     case corner(Corner)
+    /// The display's whole usable area.
+    case fill
 
     /// Number of sizes a shortcut cycles through on one display before moving
     /// to the next display.
     public var stepCount: Int {
         switch self {
         case .edge: Layout.edgeFractions.count
-        case .corner: 1
+        case .corner, .fill: 1
         }
     }
 }
@@ -65,6 +67,8 @@ public enum Layout {
             case .bottomRight:
                 return CGRect(x: screen.maxX - width, y: screen.maxY - height, width: width, height: height)
             }
+        case .fill:
+            return screen
         }
     }
 }

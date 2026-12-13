@@ -12,6 +12,7 @@ A menu-bar-only macOS window tiler driven entirely by keyboard shortcuts. Hold *
 | ⌃⌥⌘ ] | Top-right quarter; again → next display |
 | ⌃⌥⌘ ; | Bottom-left quarter; again → next display |
 | ⌃⌥⌘ ' | Bottom-right quarter; again → next display |
+| ⌃⌥⌘ F | Fill the display; again → fill the next display |
 
 Sizes are relative to the display's usable area (excluding the menu bar and
 Dock). With one display, the cycle wraps back to ½ on the same display.
