@@ -14,6 +14,9 @@ A menu-bar-only macOS window tiler driven entirely by keyboard shortcuts. Hold *
 | ⌃⌥⌘ ' | Bottom-right quarter; again → next display |
 | ⌃⌥⌘ F | Fill the display; again → fill the next display |
 
+The shortcuts never reach the focused app, but apps that display keystrokes on
+screen can still see them.
+
 Sizes are relative to the display's usable area (excluding the menu bar and
 Dock). With one display, the cycle wraps back to ½ on the same display.
 

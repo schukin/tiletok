@@ -11,6 +11,9 @@ import Foundation
 /// Catching the keys here first avoids that. Needs the Accessibility
 /// (Device Control and Data Access) permission; `start` returns false if the
 /// tap can't be created.
+///
+/// Swallowed events are passed to `KeystrokeEcho` so keystroke visualizers can
+/// still show them.
 @MainActor
 final class KeyboardTap {
     static let shared = KeyboardTap()
@@ -50,6 +53,7 @@ final class KeyboardTap {
         CGEvent.tapEnable(tap: tap, enable: true)
         self.tap = tap
         self.source = source
+        KeystrokeEcho.shared.start()
         log.notice("keyboard event tap started (input monitoring=\(Permissions.canListenToKeyboard))")
         return true
     }
@@ -84,6 +88,7 @@ final class KeyboardTap {
                 return Unmanaged.passUnretained(event)
             }
             swallowedKeyUps.insert(keyCode)
+            KeystrokeEcho.shared.echo(event)
             if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
                 // Run outside the tap callback so slow Accessibility calls
                 // can't make macOS time the tap out.
@@ -93,7 +98,10 @@ final class KeyboardTap {
 
         case .keyUp:
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-            if swallowedKeyUps.remove(keyCode) != nil { return nil }
+            if swallowedKeyUps.remove(keyCode) != nil {
+                KeystrokeEcho.shared.echo(event)
+                return nil
+            }
             return Unmanaged.passUnretained(event)
 
         default:

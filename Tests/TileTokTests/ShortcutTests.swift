@@ -23,3 +23,15 @@ import Testing
     #expect(!ShortcutModifiers.matches([.maskAlternate, .maskCommand]))
     #expect(!ShortcutModifiers.matches([.maskControl, .maskAlternate, .maskCommand, .maskShift]))
 }
+
+@Test func echoedKeystrokeIsMarkedAndOtherwiseUnchanged() throws {
+    let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_F), keyDown: true))
+    event.flags = [.maskControl, .maskAlternate, .maskCommand]
+    let copy = try #require(KeystrokeEcho.markedCopy(of: event))
+
+    #expect(KeystrokeEcho.isEcho(copy))
+    #expect(!KeystrokeEcho.isEcho(event))
+    #expect(copy.type == .keyDown)
+    #expect(copy.flags == event.flags)
+    #expect(copy.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_ANSI_F))
+}
